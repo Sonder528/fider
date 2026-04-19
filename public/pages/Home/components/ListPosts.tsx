@@ -4,7 +4,7 @@ import { ShowTag, Markdown, Icon, ResponseLozenge } from "@fider/components"
 import IconChatAlt2 from "@fider/assets/images/heroicons-chat-alt-2.svg"
 import IconCheck from "@fider/assets/images/heroicons-check.svg"
 import { HStack, VStack } from "@fider/components/layout"
-import { useFider } from "@fider/hooks"
+import { useFider, usePostData } from "@fider/hooks"
 import { Trans } from "@lingui/react/macro"
 
 interface ListPostsProps {
@@ -17,8 +17,17 @@ interface ListPostsProps {
 
 const ListPostItem = (props: { post: Post; user?: CurrentUser; tags: Tag[]; onPostClick?: (postNumber: number, slug: string) => void }) => {
   const fider = useFider()
+  const postData = usePostData(props.post.number)
   const isModerationEnabled = fider.session.tenant.isModerationEnabled
-  const isPending = isModerationEnabled && !props.post.isApproved
+
+  const currentPost = postData || props.post
+  const isPending = isModerationEnabled && !currentPost.isApproved
+  const votesCount = postData?.votesCount ?? props.post.votesCount
+  const hasVoted = postData?.hasVoted ?? props.post.hasVoted
+  const commentsCount = postData?.commentsCount ?? props.post.commentsCount
+  const status = postData?.status ?? props.post.status
+  const response = postData?.response ?? props.post.response
+  const currentTags = postData?.tags ?? props.post.tags
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (props.onPostClick) {
@@ -27,45 +36,47 @@ const ListPostItem = (props: { post: Post; user?: CurrentUser; tags: Tag[]; onPo
     }
   }
 
+  const displayTags = props.tags.filter((tag) => currentTags.indexOf(tag.slug) >= 0)
+
   return (
     <a href={`/posts/${props.post.number}/${props.post.slug}`} className="c-posts-container__post-link" onClick={handleClick}>
       <VStack className="c-posts-container__post w-full" spacing={4}>
         <HStack justify="between" align="start">
           <HStack spacing={2} align="start" className="w-full">
-            <h3 className="c-posts-container__post-title text-break">{props.post.title}</h3>
+            <h3 className="c-posts-container__post-title text-break">{currentPost.title}</h3>
             {isPending && (
               <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded flex-shrink-0">
                 <Trans id="post.pending">pending</Trans>
               </span>
             )}
           </HStack>
-          {props.post.commentsCount > 0 && (
+          {commentsCount > 0 && (
             <HStack spacing={1} className="c-posts-container__post-comments flex-shrink-0">
-              <span>{props.post.commentsCount}</span>
+              <span>{commentsCount}</span>
               <Icon sprite={IconChatAlt2} className="h-5 w-5" />
             </HStack>
           )}
         </HStack>
-        <Markdown className="c-posts-container__postdescription" maxLength={300} text={props.post.description} style="plainText" />
-        {props.tags.length >= 1 && (
+        <Markdown className="c-posts-container__postdescription" maxLength={300} text={currentPost.description} style="plainText" />
+        {displayTags.length >= 1 && (
           <HStack spacing={0} className="gap-2 flex-wrap">
-            {props.tags.map((tag) => (
+            {displayTags.map((tag) => (
               <ShowTag key={tag.id} tag={tag} />
             ))}
           </HStack>
         )}
         <HStack justify="between" align="center">
           <div className="c-posts-container__post-votes">
-            <span className="text-semibold text-2xl">{props.post.votesCount}</span>{" "}
-            <span className="text-gray-700">{props.post.votesCount === 1 ? <Trans id="label.vote">Vote</Trans> : <Trans id="label.votes">Votes</Trans>}</span>
-            {props.post.hasVoted && (
+            <span className="text-semibold text-2xl">{votesCount}</span>{" "}
+            <span className="text-gray-700">{votesCount === 1 ? <Trans id="label.vote">Vote</Trans> : <Trans id="label.votes">Votes</Trans>}</span>
+            {hasVoted && (
               <span className="text-xs text-blue-600 ml-2 inline-flex flex-items-center">
                 <Icon sprite={IconCheck} className="h-3 w-3 mr-1" />
                 <Trans id="action.voted">Voted!</Trans>
               </span>
             )}
           </div>
-          {props.post.status !== "open" && <ResponseLozenge status={props.post.status} response={props.post.response} size={"small"} />}
+          {status !== "open" && <ResponseLozenge status={status} response={response} size={"small"} />}
         </HStack>
       </VStack>
     </a>
@@ -74,8 +85,14 @@ const ListPostItem = (props: { post: Post; user?: CurrentUser; tags: Tag[]; onPo
 
 const MinimalListPostItem = (props: { post: Post; tags: Tag[]; onPostClick?: (postNumber: number, slug: string) => void }) => {
   const fider = useFider()
+  const postData = usePostData(props.post.number)
   const isModerationEnabled = fider.session.tenant.isModerationEnabled
-  const isPending = isModerationEnabled && !props.post.isApproved
+
+  const currentPost = postData || props.post
+  const isPending = isModerationEnabled && !currentPost.isApproved
+  const votesCount = postData?.votesCount ?? props.post.votesCount
+  const status = postData?.status ?? props.post.status
+  const response = postData?.response ?? props.post.response
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (props.onPostClick) {
@@ -89,16 +106,16 @@ const MinimalListPostItem = (props: { post: Post; tags: Tag[]; onPostClick?: (po
       <HStack className="w-full" justify="between" align="start">
         <HStack spacing={2} align="start" justify="between" className="w-full">
           <a className="text-link" href={`/posts/${props.post.number}/${props.post.slug}`} onClick={handleClick}>
-            {props.post.title}
+            {currentPost.title}
           </a>
           {isPending && <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">pending</span>}
         </HStack>
-        {props.post.status !== "open" ? (
+        {status !== "open" ? (
           <div>
-            <ResponseLozenge status={props.post.status} response={props.post.response} size={"micro"} />
+            <ResponseLozenge status={status} response={response} size={"micro"} />
           </div>
         ) : (
-          <span className="text-gray-700 text-sm">+{props.post.votesCount}</span>
+          <span className="text-gray-700 text-sm">+{votesCount}</span>
         )}
       </HStack>
     </HStack>

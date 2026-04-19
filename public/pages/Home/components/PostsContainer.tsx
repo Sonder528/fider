@@ -4,7 +4,7 @@ import React from "react"
 
 import { Post, Tag, CurrentUser } from "@fider/models"
 import { Loader, Input } from "@fider/components"
-import { actions, navigator, querystring } from "@fider/services"
+import { actions, navigator, querystring, postStore } from "@fider/services"
 import IconSearch from "@fider/assets/images/heroicons-search.svg"
 import IconX from "@fider/assets/images/heroicons-x.svg"
 import { PostFilter } from "./PostFilter"
@@ -58,6 +58,20 @@ export class PostsContainer extends React.Component<PostsContainerProps, PostsCo
       },
       limit: querystring.getNumber("limit"),
     }
+
+    // Initialize global store with initial data
+    postStore.setPosts(this.props.posts)
+    postStore.setTags(this.props.tags)
+    postStore.setQueryParams({
+      tags: this.state.filterState.tags,
+      statuses: this.state.filterState.statuses,
+      myVotes: this.state.filterState.myVotes,
+      myPosts: this.state.filterState.myPosts,
+      noTags: this.state.filterState.noTags,
+      query: this.state.query,
+      view: this.state.view || "trending",
+      limit: this.state.limit,
+    })
   }
 
   private changeFilterCriteria<K extends keyof PostsContainerState>(obj: Pick<PostsContainerState, K>, reset: boolean): void {
@@ -75,6 +89,18 @@ export class PostsContainer extends React.Component<PostsContainerProps, PostsCo
           limit: this.state.limit,
         })
       )
+
+      // Update global query params
+      postStore.setQueryParams({
+        tags: this.state.filterState.tags,
+        statuses: this.state.filterState.statuses,
+        myVotes: this.state.filterState.myVotes,
+        myPosts: this.state.filterState.myPosts,
+        noTags: this.state.filterState.noTags,
+        query,
+        view: this.state.view || "trending",
+        limit: this.state.limit,
+      })
 
       this.searchPosts(
         query,
@@ -118,6 +144,8 @@ export class PostsContainer extends React.Component<PostsContainerProps, PostsCo
       actions.searchPosts({ query, view: view, limit, tags, statuses: actualStatuses, myVotes, myPosts, noTags, moderation }).then((response) => {
         if (response.ok && this.state.loading) {
           this.setState({ loading: false, posts: response.data })
+          // Update global store with new posts
+          postStore.setPosts(response.data)
         }
       })
     }, 500)
@@ -129,6 +157,8 @@ export class PostsContainer extends React.Component<PostsContainerProps, PostsCo
     if (response.ok && this.state.posts) {
       const updatedPosts = this.state.posts.map((post) => (post.number === postNumber ? response.data : post))
       this.setState({ posts: updatedPosts })
+      // Update global store
+      postStore.setPosts([response.data])
     }
   }
 

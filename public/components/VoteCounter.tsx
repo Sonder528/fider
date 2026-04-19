@@ -2,9 +2,9 @@ import "./VoteCounter.scss"
 
 import React, { useState } from "react"
 import { Post, PostStatus } from "@fider/models"
-import { actions, classSet } from "@fider/services"
+import { actions, classSet, postStore } from "@fider/services"
 import { Icon, SignInModal } from "@fider/components"
-import { useFider } from "@fider/hooks"
+import { useFider, usePostData } from "@fider/hooks"
 import ChevronUp from "@fider/assets/images/chevron-up.svg"
 
 export interface VoteCounterProps {
@@ -15,9 +15,12 @@ export interface VoteCounterProps {
 export const VoteCounter = (props: VoteCounterProps) => {
   const fider = useFider()
   const { size = "default" } = props
-  const [hasVoted, setHasVoted] = useState(props.post.hasVoted)
-  const [votesCount, setVotesCount] = useState(props.post.votesCount)
+  const postData = usePostData(props.post.number)
   const [isSignInModalOpen, setIsSignInModalOpen] = useState(false)
+
+  const currentPost = postData || props.post
+  const hasVoted = postData?.hasVoted ?? props.post.hasVoted
+  const votesCount = postData?.votesCount ?? props.post.votesCount
 
   const voteOrUndo = async () => {
     if (!fider.session.isAuthenticated) {
@@ -29,14 +32,15 @@ export const VoteCounter = (props: VoteCounterProps) => {
 
     const response = await action(props.post.number)
     if (response.ok) {
-      setVotesCount(votesCount + (hasVoted ? -1 : 1))
-      setHasVoted(!hasVoted)
+      const newVotesCount = votesCount + (hasVoted ? -1 : 1)
+      const newHasVoted = !hasVoted
+      postStore.updateVotes(props.post.number, newVotesCount, newHasVoted)
     }
   }
 
   const hideModal = () => setIsSignInModalOpen(false)
 
-  const status = PostStatus.Get(props.post.status)
+  const status = PostStatus.Get(currentPost.status)
   const isDisabled = status.closed || fider.isReadOnly
 
   const className = classSet({

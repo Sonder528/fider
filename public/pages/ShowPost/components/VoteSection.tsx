@@ -1,8 +1,8 @@
 import React, { useState } from "react"
 import { Post, PostStatus } from "@fider/models"
-import { actions } from "@fider/services"
+import { actions, postStore } from "@fider/services"
 import { Button, Icon, SignInModal } from "@fider/components"
-import { useFider } from "@fider/hooks"
+import { useFider, usePostData } from "@fider/hooks"
 import IconThumbsUp from "@fider/assets/images/heroicons-thumbsup.svg"
 import IconCheck from "@fider/assets/images/heroicons-check.svg"
 import { Trans } from "@lingui/react/macro"
@@ -16,9 +16,12 @@ interface VoteSectionProps {
 
 export const VoteSection = (props: VoteSectionProps) => {
   const fider = useFider()
-  const [votes, setVotes] = useState(props.votes)
-  const [hasVoted, setHasVoted] = useState(props.post.hasVoted)
+  const postData = usePostData(props.post.number)
   const [isSignInModalOpen, setIsSignInModalOpen] = useState(false)
+
+  const currentPost = postData || props.post
+  const votes = postData?.votesCount ?? props.votes
+  const hasVoted = postData?.hasVoted ?? props.post.hasVoted
 
   const voteOrUndo = async () => {
     if (!fider.session.isAuthenticated) {
@@ -29,15 +32,16 @@ export const VoteSection = (props: VoteSectionProps) => {
     const action = hasVoted ? actions.removeVote : actions.addVote
     const response = await action(props.post.number)
     if (response.ok) {
-      setVotes(hasVoted ? votes - 1 : votes + 1)
-      setHasVoted(!hasVoted)
-      props.onDataChanged?.() // Notify parent that data changed
+      const newVotes = hasVoted ? votes - 1 : votes + 1
+      const newHasVoted = !hasVoted
+      postStore.updateVotes(props.post.number, newVotes, newHasVoted)
+      props.onDataChanged?.()
     }
   }
 
   const hideModal = () => setIsSignInModalOpen(false)
 
-  const status = PostStatus.Get(props.post.status)
+  const status = PostStatus.Get(currentPost.status)
   const isDisabled = status.closed || fider.isReadOnly
 
   const buttonText = hasVoted ? <Trans id="action.voted">Voted!</Trans> : <Trans id="action.vote">Vote for this idea</Trans>

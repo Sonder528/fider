@@ -1,7 +1,7 @@
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { Post, Tag } from "@fider/models"
-import { actions } from "@fider/services"
-import { useFider } from "@fider/hooks"
+import { actions, postStore } from "@fider/services"
+import { useFider, usePostData } from "@fider/hooks"
 import { TagsSelect } from "@fider/components/common/TagsSelect"
 
 export interface TagsPanelProps {
@@ -13,8 +13,14 @@ export interface TagsPanelProps {
 export const TagsPanel = (props: TagsPanelProps) => {
   const fider = useFider()
   const canEdit = fider.session.isAuthenticated && fider.session.user.isCollaborator && props.tags.length > 0
+  const postData = usePostData(props.post.number)
 
-  const [assignedTags, setAssignedTags] = useState(props.tags.filter((t) => props.post.tags.indexOf(t.slug) >= 0))
+  const currentTags = postData?.tags ?? props.post.tags
+  const [assignedTags, setAssignedTags] = useState<Tag[]>(props.tags.filter((t) => currentTags.indexOf(t.slug) >= 0))
+
+  useEffect(() => {
+    setAssignedTags(props.tags.filter((t) => currentTags.indexOf(t.slug) >= 0))
+  }, [currentTags, props.tags])
 
   const assignOrUnassignTag = async (tags: Tag[]) => {
     await Promise.all([
@@ -23,6 +29,8 @@ export const TagsPanel = (props: TagsPanelProps) => {
     ])
 
     setAssignedTags(tags)
+    const newTagSlugs = tags.map((t) => t.slug)
+    postStore.updateTags(props.post.number, newTagSlugs)
     props.onDataChanged?.()
   }
 
