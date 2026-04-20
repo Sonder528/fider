@@ -162,6 +162,55 @@ export class PostsContainer extends React.Component<PostsContainerProps, PostsCo
     }
   }
 
+  public resetFromURL = (): void => {
+    const view = querystring.get("view")
+    const newFilterState: FilterState = {
+      tags: querystring.getArray("tags"),
+      statuses: querystring.getArray("statuses"),
+      myVotes: querystring.get("myvotes") === "true",
+      myPosts: querystring.get("myposts") === "true",
+      noTags: querystring.get("notags") === "true",
+    }
+    const query = querystring.get("query")
+    const limit = querystring.getNumber("limit")
+
+    // Update global query params
+    postStore.setQueryParams({
+      tags: newFilterState.tags,
+      statuses: newFilterState.statuses,
+      myVotes: newFilterState.myVotes,
+      myPosts: newFilterState.myPosts,
+      noTags: newFilterState.noTags,
+      query,
+      view: view || "trending",
+      limit,
+    })
+
+    // Update state and re-search
+    this.setState(
+      {
+        view,
+        query,
+        filterState: newFilterState,
+        limit,
+      },
+      () => {
+        const trimmedQuery = this.state.query.trim().toLowerCase()
+        this.searchPosts(
+          trimmedQuery,
+          this.state.view || "trending",
+          this.state.limit,
+          this.state.filterState.tags,
+          this.state.filterState.statuses,
+          this.state.filterState.myVotes,
+          this.state.filterState.myPosts,
+          this.state.filterState.noTags,
+          true
+        )
+      }
+    )
+  }
+
   private handleFilterChanged = (filterState: FilterState) => {
     this.changeFilterCriteria({ filterState }, true)
   }

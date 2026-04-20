@@ -88,18 +88,20 @@ const HomePage = (props: HomePageProps) => {
   // Update single post when closing overlay if data changed, and always restore scroll
   useEffect(() => {
     if (selectedPostId === null && lastOpenedPostId !== null) {
-      if (isPostDirty && postsContainerRef.current) {
-        postsContainerRef.current.updateSinglePost(lastOpenedPostId)
-        setIsPostDirty(false)
+      // Reset PostsContainer from URL to restore all filter/sort/pagination state
+      if (postsContainerRef.current) {
+        postsContainerRef.current.resetFromURL()
       }
+      setIsPostDirty(false)
       setLastOpenedPostId(null)
 
       // Always restore scroll position when returning to home
+      // Delay to allow resetFromURL to complete
       setTimeout(() => {
         window.scrollTo(0, savedScrollPosition)
-      }, 0)
+      }, 100)
     }
-  }, [selectedPostId, lastOpenedPostId, isPostDirty, savedScrollPosition])
+  }, [selectedPostId, lastOpenedPostId, savedScrollPosition])
 
   // Handle browser back/forward buttons
   useEffect(() => {
