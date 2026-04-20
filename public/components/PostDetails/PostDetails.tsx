@@ -3,7 +3,7 @@ import "./PostDetails.scss"
 import React, { useState, useEffect, useCallback } from "react"
 
 import { Comment, Post, Tag, Vote, CurrentUser, PostStatus } from "@fider/models"
-import { actions, cache, clearUrlHash, Failure, Fider, notify, timeAgo } from "@fider/services"
+import { actions, cache, clearUrlHash, Failure, Fider, notify, timeAgo, postStore } from "@fider/services"
 import IconDuplicate from "@fider/assets/images/heroicons-duplicate.svg"
 import { i18n } from "@lingui/core"
 import IconRSS from "@fider/assets/images/heroicons-rss.svg"
@@ -27,7 +27,7 @@ import { VotesPanel } from "@fider/pages/ShowPost/components/VotesPanel"
 import { TagsPanel } from "@fider/pages/ShowPost/components/TagsPanel"
 import { ActionButton } from "@fider/pages/ShowPost/components/ActionButton"
 import { t } from "@lingui/macro"
-import { useFider } from "@fider/hooks"
+import { useFider, usePostData } from "@fider/hooks"
 import { useAttachments } from "@fider/hooks/useAttachments"
 import { FollowButton } from "@fider/pages/ShowPost/components/FollowButton"
 
@@ -87,6 +87,19 @@ export const PostDetails: React.FC<PostDetailsProps> = (props) => {
   const [error, setError] = useState<Failure | undefined>(undefined)
   const fider = useFider()
 
+  // Initialize global store with initial data
+  useEffect(() => {
+    if (props.initialPost) {
+      postStore.setPosts([props.initialPost])
+      postStore.updateCommentsCount(props.postNumber, props.initialComments?.length || 0)
+    }
+  }, [props.initialPost, props.initialComments, props.postNumber])
+
+  const handleCommentCreated = useCallback((newComment: Comment) => {
+    setComments((prev) => [...prev, newComment])
+    props.onDataChanged?.()
+  }, [props])
+
   // Fetch data if not provided initially
   useEffect(() => {
     if (props.initialPost) {
@@ -106,10 +119,14 @@ export const PostDetails: React.FC<PostDetailsProps> = (props) => {
           setPost(postResponse)
           setNewTitle(postResponse.title)
           setNewDescription(postResponse.description)
+          postStore.setPosts([postResponse])
         }
 
         setComments(commentsResult || [])
         setTags(tagsResult || [])
+        if (postResponse) {
+          postStore.updateCommentsCount(props.postNumber, commentsResult?.length || 0)
+        }
 
         const votesResult = await actions.listVotes(props.postNumber)
         // Limit votes to 24 to match SSR behavior
@@ -464,7 +481,7 @@ export const PostDetails: React.FC<PostDetailsProps> = (props) => {
           </HStack>
 
           {/* Comment Input at top */}
-          <CommentInput post={post} />
+          <CommentInput post={post} onCommentCreated={handleCommentCreated} />
 
           {/* Response Details - First discussion item */}
           {post.response && <ResponseDetails status={post.status} response={post.response} />}

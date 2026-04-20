@@ -1,20 +1,21 @@
 import React, { useCallback, useState, useEffect } from "react"
 
-import { Post } from "@fider/models"
+import { Post, Comment } from "@fider/models"
 import { Avatar, Button, Form } from "@fider/components"
 import { SignInModal } from "@fider/components"
 
-import { cache, actions, Failure, Fider } from "@fider/services"
+import { cache, actions, Failure, Fider, postStore } from "@fider/services"
 import { HStack } from "@fider/components/layout"
 import { i18n } from "@lingui/core"
 import { Trans } from "@lingui/react/macro"
 
-import { useFider } from "@fider/hooks"
+import { useFider, usePostData } from "@fider/hooks"
 import { useAttachments } from "@fider/hooks/useAttachments"
 import CommentEditor from "@fider/components/common/form/CommentEditor"
 
 interface CommentInputProps {
   post: Post
+  onCommentCreated?: (comment: Comment) => void
 }
 
 const CACHE_TITLE_KEY = "CommentInput-Comment-Title-"
@@ -28,9 +29,12 @@ export const CommentInput = (props: CommentInputProps) => {
   }
 
   const fider = useFider()
+  const postData = usePostData(props.post.number)
   const [isSignInModalOpen, setIsSignInModalOpen] = useState(false)
   const [error, setError] = useState<Failure | undefined>(undefined)
   const [isClient, setIsClient] = useState(false)
+
+  const currentCommentsCount = postData?.commentsCount ?? props.post.commentsCount
 
   // Use the attachments hook
   const { attachments, handleImageUploaded, getImageSrc, clearAttachments } = useAttachments({
@@ -57,8 +61,24 @@ export const CommentInput = (props: CommentInputProps) => {
       cache.session.remove(getCacheKey(CACHE_TITLE_KEY))
       if (fider.session.isModerationRequiredForNewPost) {
         cache.session.set("COMMENT_CREATED_MODERATION", "true")
+        location.reload()
+      } else {
+        const newCommentsCount = currentCommentsCount + 1
+        postStore.updateCommentsCount(props.post.number, newCommentsCount)
+
+        try {
+          const commentsResponse = await fetch(`/api/v1/posts/${props.post.number}/comments`)
+          if (commentsResponse.ok) {
+            const comments = await commentsResponse.json()
+            if (comments.length > 0) {
+              const newComment = comments[comments.length - 1]
+              props.onCommentCreated?.(newComment)
+            }
+          }
+        } catch (e) {
+          console.error("Failed to fetch new comment:", e)
+        }
       }
-      location.reload()
     } else {
       setError(result.error)
     }
